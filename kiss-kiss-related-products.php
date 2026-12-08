@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kiss Kiss Related Products
  * Description: Keeps the related products on your product pages relevant, simply and without any external service.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: Slava Vasenin
  * Author URI: https://vasenin.com
  * License: GPL-2.0-or-later
@@ -24,7 +24,10 @@ use WP_CLI;
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'VSCM_WOO_VERSION', '1.1.1' );
+define( 'VSCM_WOO_VERSION', '1.1.2' );
+
+// The site's connection to the Kiss Kiss service, shared by every Kiss Kiss plugin: the newest copy runs.
+require_once __DIR__ . '/connect/load.php';
 
 if ( file_exists( __DIR__ . '/vendor/autoload.php' ) ) {
 	require_once __DIR__ . '/vendor/autoload.php';
@@ -77,7 +80,6 @@ function plugin(): Plugin {
 		$plugin->add_service( Admin\Settings::class, new Admin\Settings() );
 		$plugin->add_service( Rest\SettingsRoute::class, new Rest\SettingsRoute( $container->get( Admin\Settings::class ) ) );
 		$plugin->add_service( Identity\Challenge::class, new Identity\Challenge() );
-		$plugin->add_service( Rest\VerifyRoute::class, new Rest\VerifyRoute( $container->get( Identity\Challenge::class ) ) );
 		Suggestions\Services::register( $plugin, $container );
 		// The suggestions' commands, for every shop since 2026-11-16. WP-CLI fires cli_init on init, for plugins to add
 		// their commands; nothing else fires it, so the plugin asks nothing about its host.

@@ -4,6 +4,7 @@
 	<description>Product</description>
 	<file>./tests/php/tests</file>
 	<file>./src</file>
+	<file>./connect</file>
 	<file>./kiss-kiss-related-products.php</file>
 	<!-- Exclude  -->
 	<exclude-pattern>/vendor/*</exclude-pattern>
@@ -54,6 +55,7 @@
 			<property name="rootNamespaces" type="array">
 				<element key="tests/php/tests" value="Vscm\WooRelatedProductsTest" />
 				<element key="src" value="Vscm\WooRelatedProducts" />
+				<element key="connect/src" value="Vscm\KissKissConnect" />
 			</property>
 		</properties>
 	</rule>

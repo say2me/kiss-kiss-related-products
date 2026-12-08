@@ -1,6 +1,7 @@
 <?php
 /**
- * The connect challenge.
+ * The one-time value the service fetches back to prove the shop answers at its address (C-059), kept by the shared
+ * Connect module; this class is its face in this plugin, with the same names.
  *
  * @package Vscm\WooRelatedProducts
  */
@@ -9,78 +10,60 @@ declare(strict_types = 1);
 
 namespace Vscm\WooRelatedProducts\Identity;
 
+use Vscm\KissKissConnect\Challenge as Shared;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The one-time value a site sends when it connects to the suggestion service, and answers on its verify route while
- * the service fetches it back. One at a time, valid for ten minutes, in one option that is not autoloaded.
+ * Issued at connect, valid ten minutes, cleared after.
  */
 class Challenge {
 
-	/**
-	 * The option holding `{value, issued_at}`.
-	 */
 	public const OPTION = 'vscm_aiai_challenge';
 
-	/**
-	 * Seconds a challenge stays valid.
-	 */
 	public const TTL = 600;
 
 	/**
-	 * The clock.
+	 * The shared challenge.
 	 *
-	 * @var callable(): int
+	 * @var Shared
 	 */
-	private $now;
+	private Shared $shared;
 
 	/**
-	 * Build.
+	 * Make one.
 	 *
-	 * @param callable|null $now The clock, for tests; `time` by default.
+	 * @param callable|null $now The clock; `time` when null.
 	 */
 	public function __construct( ?callable $now = null ) {
-		$this->now = $now ?? 'time';
+		$this->shared = new Shared( $now );
 	}
 
 	/**
-	 * Draw a new challenge, replacing any earlier one.
+	 * Issue a new value.
 	 *
-	 * @return string 32 letters and digits.
+	 * @return string
 	 */
 	public function issue(): string {
-		$value = wp_generate_password( 32, false, false );
-		update_option(
-			self::OPTION,
-			array(
-				'value'     => $value,
-				'issued_at' => ( $this->now )(),
-			),
-			false
-		);
-		return $value;
+		return $this->shared->issue();
 	}
 
 	/**
-	 * Whether `$value` is the challenge this site issued, less than TTL seconds ago.
+	 * Whether a value is the one issued, within its ten minutes.
 	 *
-	 * @param string $value The challenge to check.
+	 * @param string $value The value.
 	 * @return bool
 	 */
 	public function matches( string $value ): bool {
-		$stored = get_option( self::OPTION );
-		if ( ! is_array( $stored ) || ! isset( $stored['value'], $stored['issued_at'] ) || '' === $value ) {
-			return false;
-		}
-		return ( $this->now )() - (int) $stored['issued_at'] < self::TTL && hash_equals( (string) $stored['value'], $value );
+		return $this->shared->matches( $value );
 	}
 
 	/**
-	 * Forget the challenge.
+	 * Forget it.
 	 *
 	 * @return void
 	 */
 	public function clear(): void {
-		delete_option( self::OPTION );
+		$this->shared->clear();
 	}
 }

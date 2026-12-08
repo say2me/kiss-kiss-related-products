@@ -5,3 +5,4 @@ parameters:
 	paths:
 		- src
 		- kiss-kiss-related-products.php
+		- connect

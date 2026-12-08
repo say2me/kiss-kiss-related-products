@@ -1,6 +1,7 @@
 <?php
 /**
- * The site's connection to the suggestion service: the stored site, the copy check and the pause (C-063 R2–R5, R10).
+ * The site's connection to the suggestion service: the stored site, the copy check and the pause (C-063 R2–R5, R10),
+ * kept by the shared Connect module; this class is its face in this plugin, with the same names and constants.
  *
  * @package Vscm\WooRelatedProducts
  */
@@ -9,7 +10,8 @@ declare(strict_types = 1);
 
 namespace Vscm\WooRelatedProducts\Suggestions;
 
-use Vscm\WooRelatedProducts\Identity\Challenge;
+use Vscm\KissKissConnect\ConnectError;
+use Vscm\KissKissConnect\Connection as Shared;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,13 +22,12 @@ final class Connection {
 
 	/**
 	 * The stored site: site_id, key, home, environment, consent_version, connected_at; and, under `pause`, why the
-	 * service is not called now and until when ({reason, until, home?}). One option, not autoloaded, so a page
-	 * that asks both costs one read; a developer key with no site keeps only the pause in it.
+	 * service is not called now and until when ({reason, until, home?}). One option for every plugin of the family.
 	 */
 	public const SITE_OPTION = 'vscm_related_service_site';
 
 	/**
-	 * The version of the consent text the merchant agrees to by connecting (R8.3).
+	 * The version of the consent text the merchant agrees to by connecting here (R8.3).
 	 */
 	public const CONSENT_VERSION = '1';
 
@@ -36,18 +37,31 @@ final class Connection {
 	public const PAUSE_REASONS = array( 'quota', 'busy', 'down', 'refused', 'revoked', 'copy' );
 
 	/**
+	 * This plugin's slug, as the service knows it.
+	 */
+	public const PLUGIN = 'kiss-kiss-related-products';
+
+	/**
+	 * The shared connection.
+	 *
+	 * @var Shared
+	 */
+	private Shared $shared;
+
+	/**
+	 * Make one.
+	 */
+	public function __construct() {
+		$this->shared = new Shared();
+	}
+
+	/**
 	 * The stored site, or null when the merchant has not connected.
 	 *
 	 * @return array<string, mixed>|null
 	 */
 	public function site(): ?array {
-		$site = $this->stored();
-		if ( empty( $site['key'] ) ) {
-			return null;
-		}
-		unset( $site['pause'] );
-
-		return $site;
+		return $this->shared->site();
 	}
 
 	/**
@@ -57,9 +71,7 @@ final class Connection {
 	 * @return string
 	 */
 	public function key( string $filter_key = '' ): string {
-		$site = $this->site();
-
-		return null !== $site ? (string) $site['key'] : $filter_key;
+		return $this->shared->key( $filter_key );
 	}
 
 	/**
@@ -68,11 +80,7 @@ final class Connection {
 	 * @return string
 	 */
 	public function key_source(): string {
-		if ( null !== $this->site() ) {
-			return 'site';
-		}
-
-		return '' !== ( new ServiceClient() )->filter_key() ? 'filter' : '';
+		return $this->shared->key_source();
 	}
 
 	/**
@@ -81,9 +89,7 @@ final class Connection {
 	 * @return bool
 	 */
 	public function linked(): bool {
-		$client = new ServiceClient();
-
-		return $client->is_configured() && '' !== $this->key( $client->filter_key() );
+		return $this->shared->linked();
 	}
 
 	/**
@@ -92,7 +98,7 @@ final class Connection {
 	 * @return bool
 	 */
 	public function connected(): bool {
-		return $this->linked() && ! $this->is_copy();
+		return $this->shared->connected();
 	}
 
 	/**
@@ -102,17 +108,7 @@ final class Connection {
 	 * @return bool
 	 */
 	public function is_copy(): bool {
-		$site = $this->site();
-		if ( null === $site ) {
-			return false;
-		}
-		$home = self::normalise_home( home_url() );
-		if ( ( $site['home'] ?? '' ) !== $home || ( $site['environment'] ?? '' ) !== wp_get_environment_type() ) {
-			return true;
-		}
-		$pause = $this->pause();
-
-		return null !== $pause && 'copy' === $pause['reason'] && ( $pause['home'] ?? '' ) === $home;
+		return $this->shared->is_copy();
 	}
 
 	/**
@@ -121,24 +117,16 @@ final class Connection {
 	 * @return array{reason: string, until: int|null, home?: string}|null
 	 */
 	public function pause(): ?array {
-		$pause = $this->stored()['pause'] ?? null;
-		if ( ! is_array( $pause ) || ! in_array( $pause['reason'] ?? '', self::PAUSE_REASONS, true ) ) {
-			return null;
-		}
-		$pause['until'] = isset( $pause['until'] ) ? (int) $pause['until'] : null;
-
-		return $pause;
+		return $this->shared->pause();
 	}
 
 	/**
-	 * Whether a pause holds now: one with no end, or one whose end has not come.
+	 * Whether a pause holds now.
 	 *
 	 * @return bool
 	 */
 	public function paused(): bool {
-		$pause = $this->pause();
-
-		return null !== $pause && ( null === $pause['until'] || $pause['until'] > time() );
+		return $this->shared->paused();
 	}
 
 	/**
@@ -149,15 +137,7 @@ final class Connection {
 	 * @return void
 	 */
 	public function set_pause( string $reason, ?int $until ): void {
-		$pause = array(
-			'reason' => $reason,
-			'until'  => $until,
-		);
-		if ( 'copy' === $reason ) {
-			$pause['home'] = self::normalise_home( home_url() );
-		}
-		$this->store( array( 'pause' => $pause ) + $this->stored() );
-		delete_transient( SiteStatus::TRANSIENT );
+		$this->shared->set_pause( $reason, $until );
 	}
 
 	/**
@@ -166,41 +146,23 @@ final class Connection {
 	 * @return void
 	 */
 	public function clear_pause(): void {
-		$stored = $this->stored();
-		if ( ! isset( $stored['pause'] ) ) {
-			return;
-		}
-		unset( $stored['pause'] );
-		$this->store( $stored );
+		$this->shared->clear_pause();
 	}
 
 	/**
-	 * Connect (R2): issue a challenge, ask the service to verify it, and store the site it answers with.
+	 * Connect (R2), through the shared module, with this plugin's consent.
 	 *
 	 * @param string $plugin_version This plugin's version.
 	 * @return array<string, mixed> The stored site.
 	 * @throws ServiceError When the service refuses, with its reason.
 	 */
 	public function connect( string $plugin_version ): array {
-		$challenge = new Challenge();
 		try {
-			$answer = ( new ServiceClient() )->connect( $challenge->issue(), self::CONSENT_VERSION, $plugin_version );
-		} finally {
-			$challenge->clear();
+			return $this->shared->connect( self::PLUGIN, $plugin_version, self::CONSENT_VERSION );
+		} catch ( ConnectError $error ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal error message, not rendered to a browser.
+			throw new ServiceError( $error->getMessage(), $error->error_code, $error->http_status, null, $error->retry_after, $error->reason );
 		}
-		$site = array(
-			'site_id'         => $answer['site_id'],
-			'key'             => $answer['site_key'],
-			'home'            => self::normalise_home( home_url() ),
-			'environment'     => wp_get_environment_type(),
-			'consent_version' => self::CONSENT_VERSION,
-			'connected_at'    => time(),
-		);
-		// A new site starts with no pause.
-		$this->store( $site );
-		delete_transient( SiteStatus::TRANSIENT );
-
-		return $site;
 	}
 
 	/**
@@ -209,55 +171,16 @@ final class Connection {
 	 * @return void
 	 */
 	public function disconnect(): void {
-		delete_option( self::SITE_OPTION );
-		delete_transient( SiteStatus::TRANSIENT );
+		$this->shared->disconnect();
 	}
 
 	/**
-	 * The option as stored.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function stored(): array {
-		$stored = get_option( self::SITE_OPTION );
-
-		return is_array( $stored ) ? $stored : array();
-	}
-
-	/**
-	 * Write the option, never autoloaded; an empty one is removed.
-	 *
-	 * @param array<string, mixed> $stored What to keep.
-	 * @return void
-	 */
-	private function store( array $stored ): void {
-		if ( empty( $stored ) ) {
-			delete_option( self::SITE_OPTION );
-			return;
-		}
-		if ( ! add_option( self::SITE_OPTION, $stored, '', false ) ) {
-			update_option( self::SITE_OPTION, $stored, false );
-		}
-	}
-
-	/**
-	 * The site a home URL names, as the service stores it: the host in lower case without a leading `www.`, a
-	 * non-default port and the path, without the scheme (C-059 R3).
+	 * The site a home URL names, as the service stores it (C-059 R3).
 	 *
 	 * @param string $url A home URL.
 	 * @return string
 	 */
 	public static function normalise_home( string $url ): string {
-		$parts = wp_parse_url( $url );
-		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
-			return '';
-		}
-		$host    = (string) preg_replace( '/^www\./', '', strtolower( (string) $parts['host'] ) );
-		$scheme  = strtolower( (string) ( $parts['scheme'] ?? 'http' ) );
-		$default = 'https' === $scheme ? 443 : 80;
-		$port    = isset( $parts['port'] ) && (int) $parts['port'] !== $default ? ':' . (int) $parts['port'] : '';
-		$path    = rtrim( (string) ( $parts['path'] ?? '' ), '/' );
-
-		return $host . $port . $path;
+		return Shared::normalise_home( $url );
 	}
 }

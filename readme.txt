@@ -4,7 +4,7 @@ Tags: related products, cross-selling, brands, categories, woocommerce related p
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +23,7 @@ It works with WooCommerce and requires it: the plugin does nothing on a site whe
 * On a product's edit screen, pin the products you want in its related list and exclude the ones you don't. Once the shop is connected, ask for new suggestions for one product there or from the product list.
 * No account and no tracking. Out of the box the plugin makes no outbound requests.
 * Optional: connect the shop to the suggestion service for suggested related products, with a short reason, for your best sellers. The free plan includes 100 suggestions a month. Nothing is sent before you click Connect; see External services below.
-* Optional: a licence for the suggestion service, sold at vasenin.com/shop, raises a connected shop's allowance for 36 months: suggestions for 20% of its published products a month, at least 100, and a full refresh every six months. It is one payment, not a subscription. Buy it with Get a licence on the settings screen; a licence bought at vasenin.com/shop instead links to your shop in your licence cabinet there. The plugin itself works the same with or without it.
+* Optional: a licence for the suggestion service, sold at vasenin.com/shop, raises a connected shop's allowance for 12 or 36 months: suggestions for 20% of its published products a month, at least 100, and a full refresh every six months. It is one payment, not a subscription. Buy it with Get a licence on the settings screen; a licence bought at vasenin.com/shop instead links to your shop in your licence cabinet there. The plugin itself works the same with or without it.
 
 == Installation ==
 
@@ -67,7 +67,7 @@ This plugin can connect to the suggestion service at api.vasenin.com, which sugg
 * For each product it suggests for, in the background: its name, brand, categories, tags, attributes, price or price band, a description of up to 300 characters and its stock status, and the same for the candidate products. Nothing about your customers or orders.
 * On the settings screen, at most once an hour: the shop's plan and how many suggestions it used this month. At most once a day the plugin also sends the number of published products, from which the service sizes the shop's monthly allowance.
 
-Every request carries the shop's own key and address. Disconnect on the settings screen stops all requests. The service keeps no product data after answering.
+Every request carries the shop's own key and address. A site connects once: the same connection serves every Kiss Kiss plugin on it. Disconnect on the settings screen stops all requests. The service keeps no product data after answering.
 
 Terms of Use: https://vasenin.com/shop/terms/
 Privacy Policy: https://vasenin.com/shop/privacy/
@@ -77,6 +77,9 @@ Privacy Policy: https://vasenin.com/shop/privacy/
 The settings screen uses the fonts Onest, Unbounded and JetBrains Mono, shipped with the plugin in assets/fonts/ under the SIL Open Font License, Version 1.1 (assets/fonts/OFL.txt). The plugin loads no font from another site.
 
 == Changelog ==
+
+= 1.1.2 =
+* This readme says a licence for the suggestion service runs for 12 or 36 months.
 
 = 1.1.1 =
 * The Terms of Use and the Privacy Policy, linked on the settings screen and in this readme, open in the shop at vasenin.com/shop.

@@ -29,11 +29,6 @@ class ServiceClient {
 	public const DEFAULT_URL = 'https://api.vasenin.com';
 
 	/**
-	 * The plugin's slug, sent on connect.
-	 */
-	private const PLUGIN = 'kiss-kiss-related-products';
-
-	/**
 	 * Whether the service has a usable http(s) URL configured.
 	 *
 	 * @return bool
@@ -79,40 +74,6 @@ class ServiceClient {
 		}
 
 		return $data;
-	}
-
-	/**
-	 * Connect the site (C-059 K1–K2): the service fetches the challenge from this site's verify route and answers
-	 * with the site id and key.
-	 *
-	 * @param string $challenge       The challenge the verify route answers.
-	 * @param string $consent_version The consent text's version the merchant agreed to.
-	 * @param string $plugin_version  This plugin's version.
-	 * @return array{site_id: string, site_key: string}
-	 * @throws ServiceError On any failure, with the service's reason.
-	 */
-	public function connect( string $challenge, string $consent_version, string $plugin_version ): array {
-		$data = $this->call(
-			'POST',
-			'/v1/sites/connect',
-			array(
-				'home'            => home_url(),
-				'challenge'       => $challenge,
-				'consent_version' => $consent_version,
-				'plugin'          => self::PLUGIN,
-				'plugin_version'  => $plugin_version,
-			),
-			false
-		);
-
-		if ( ! isset( $data['site_id'], $data['site_key'] ) || ! is_string( $data['site_id'] ) || ! is_string( $data['site_key'] ) ) {
-			throw new ServiceError( 'bad_response: malformed service response body', 'bad_response', 200 );
-		}
-
-		return array(
-			'site_id'  => $data['site_id'],
-			'site_key' => $data['site_key'],
-		);
 	}
 
 	/**
